@@ -127,6 +127,62 @@ th {
 .dia-seleccionado {
     color: var(--azul);
 }
+/* Transiciones */
+.container-tipo-inicio a,
+.container-canchas article,
+button,
+input[type="submit"],
+a,
+.calendario tbody td,
+.horarios tbody tr {
+    transition: all 0.2s ease;
+}
+
+.container-tipo-inicio a:hover {
+    border-color: var(--naranja);
+    transform: translateY(-4px);
+}
+
+.container-canchas article:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 6px 14px rgba(16, 52, 84, 0.18);
+}
+
+button,
+input[type="submit"] {
+    cursor: pointer;
+}
+
+button:hover,
+input[type="submit"]:hover {
+    background-color: var(--azul-oscuro);
+}
+
+a:hover {
+    color: var(--azul-oscuro);
+}
+
+.boton-reservas:hover {
+    color: var(--rojo);
+}
+
+.calendario tbody td {
+    cursor: pointer;
+}
+
+.calendario tbody td:hover {
+    background-color: rgb(255, 255, 255);
+}
+
+.horarios tbody tr:hover {
+    background-color: rgb(255, 255, 255);
+}
+
+.container-login input:focus,
+.container-datos input:focus {
+    border-color: var(--naranja);
+}
+
 @media (max-width: 800px) {
     .container-tipo-inicio {
         height: auto;
