@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap">
+    <link rel="stylesheet" href="vendor/flatpickr/flatpickr.min.css">
     <link rel="stylesheet" href="styles.css">
     <title>Selecciona una fecha - La Rotonda</title>
 </head>
@@ -15,41 +16,11 @@
     <main>
         <section class="calendario">
             <h3>Selecciona una fecha</h3>
-            <table>
-                <caption>Octubre 2026</caption>
-                <thead>
-                    <tr>
-                        <th scope="col">Lun</th>
-                        <th scope="col">Mar</th>
-                        <th scope="col">Mié</th>
-                        <th scope="col">Jue</th>
-                        <th scope="col">Vie</th>
-                        <th scope="col">Sáb</th>
-                        <th scope="col">Dom</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td></td><td></td><td></td><td>1</td><td>2</td><td>3</td><td>4</td>
-                    </tr>
-                    <tr>
-                        <td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td>10</td><td>11</td>
-                    </tr>
-                    <tr>
-                        <td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td class="hoy">18</td>
-                    </tr>
-                    <tr>
-                        <td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td>25</td>
-                    </tr>
-                    <tr>
-                        <td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td></td>
-                    </tr>
-                </tbody>
-            </table>
+            <input type="text" id="fecha" hidden>
         </section>
 
         <section class="horarios">
-    <h3>Horarios — 18 de Octubre 2026</h3>
+    <h3>Horarios — elige una fecha</h3>
     <form action="datos_reserva.html">
         <table>
             <caption>Horarios disponibles — Cancha fútbol 5</caption>
@@ -74,6 +45,8 @@
         <p>&copy; 2026 Patrick Cabrera Esquén</p>
     </footer>
 
+    <script src="vendor/flatpickr/flatpickr.min.js"></script>
+    <script src="vendor/flatpickr/es.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

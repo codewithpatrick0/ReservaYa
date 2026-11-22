@@ -95,10 +95,6 @@ th {
     color: var(--azul-oscuro);
 }
 
-.hoy {
-    color: var(--naranja);
-}
-
 .disponible {
     color: var(--verde);
 }
@@ -124,17 +120,11 @@ th {
     padding: 15px;
 }
 
-.dia-seleccionado {
-    color: var(--azul);
-}
-
-
 .container-tipo-inicio a,
 .container-canchas article,
 button,
 input[type="submit"],
 a,
-.calendario tbody td,
 .horarios tbody tr {
     transition: all 0.2s ease;
 }
@@ -174,14 +164,6 @@ a:hover {
     color: var(--rojo);
 }
 
-.calendario tbody td {
-    cursor: pointer;
-}
-
-.calendario tbody td:hover {
-    background-color: rgb(255, 255, 255);
-}
-
 .horarios tbody tr:hover {
     background-color: rgb(255, 255, 255);
 }
@@ -189,6 +171,20 @@ a:hover {
 .container-login input:focus,
 .container-datos input:focus {
     border-color: var(--naranja);
+}
+
+.flatpickr-calendar {
+    font-family: inherit;
+}
+
+.flatpickr-day.today {
+    border-color: var(--naranja);
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.selected:hover {
+    background-color: var(--azul);
+    border-color: var(--azul);
 }
 
 @media (max-width: 800px) {

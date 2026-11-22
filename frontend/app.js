@@ -95,33 +95,25 @@ if (form) {
 
 // Seleccionar dia (Clickeable)
 
-const calendar = document.querySelector('.calendario')
+const dateInput = document.querySelector("#fecha");
 
-if (calendar) {
-    const currentMonth = calendar.querySelector('caption');
+if (dateInput) {
+    const scheduleHeading = document.querySelector(".horarios h3");
 
-    calendar.addEventListener('click', function (event) {
-
-        //currentTarget seria calendar -> <section class="calendario"> (elemento que tiene el listener)
-        // target es el elemento exacto donse hizo click, entonces <td> 
-        // tagName devuele el nombre de la etiqueta, en este caso: 'TD'
-        if (event.target.tagName === 'TD') {
-
-            if (event.target.textContent.trim() != '') {
-                const previousSelectedDay = document.querySelector('.dia-seleccionado');
-
-                if (previousSelectedDay) {
-                    previousSelectedDay.classList.remove('dia-seleccionado');
-                }
-
-                event.target.classList.add('dia-seleccionado');
-                const scheduleHeading = document.querySelector(".horarios h3");
-                savedDate = event.target.textContent + " de " + currentMonth.textContent
-                sessionStorage.setItem('date', savedDate);
-                scheduleHeading.textContent = "Horarios — " + savedDate;
-            }
+    flatpickr(dateInput, {
+        inline: true,
+        locale: "es",
+        minDate: "today",
+        onChange: function (selectedDates) {
+            savedDate = selectedDates[0].toLocaleDateString("es-PE", {
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            });
+            sessionStorage.setItem("date", savedDate);
+            scheduleHeading.textContent = "Horarios — " + savedDate;
         }
-    })
+    });
 }
 
 const summaryContainer  = document.querySelector('.container-datos div');
