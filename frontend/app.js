@@ -35,6 +35,7 @@ if (form) {
         { time: "10:00-11:00", available: true }
     ];
     const slotsBody = form.querySelector("tbody");
+    const reserveButton = form.querySelector("button[type='submit']");
 
     for (let i = 0; i < scheduleSlots.length; i++) {
         const slot = scheduleSlots[i];
@@ -65,6 +66,14 @@ if (form) {
         row.append(checkboxCell, timeCell, statusCell);
         slotsBody.appendChild(row);
     }
+
+    function updateReserveButton() {
+        const checked = form.querySelectorAll("input[name='horario']:checked");
+        reserveButton.disabled = checked.length === 0;
+    }
+
+    updateReserveButton();
+    form.addEventListener("change", updateReserveButton);
 
     // Cuando se da a submit (en HTML -> Reservar) se ejecuta la logica de abajo
     form.addEventListener("submit", function (event) {

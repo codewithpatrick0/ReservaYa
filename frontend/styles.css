@@ -127,7 +127,8 @@ th {
 .dia-seleccionado {
     color: var(--azul);
 }
-/* Transiciones */
+
+
 .container-tipo-inicio a,
 .container-canchas article,
 button,
@@ -156,6 +157,13 @@ input[type="submit"] {
 button:hover,
 input[type="submit"]:hover {
     background-color: var(--azul-oscuro);
+}
+
+button:disabled,
+button:disabled:hover {
+    background-color: var(--azul);
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 a:hover {
