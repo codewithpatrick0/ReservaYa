@@ -29,6 +29,43 @@ if (caption) {
 const form = document.querySelector(".horarios form");
 
 if (form) {
+    const scheduleSlots = [
+        { time: "08:00-09:00", available: true },
+        { time: "09:00-10:00", available: false },
+        { time: "10:00-11:00", available: true }
+    ];
+    const slotsBody = form.querySelector("tbody");
+
+    for (let i = 0; i < scheduleSlots.length; i++) {
+        const slot = scheduleSlots[i];
+        const slotId = "h" + (i + 1);
+
+        const row = document.createElement("tr");
+        const checkboxCell = document.createElement("td");
+        const checkbox = document.createElement("input");
+        const timeCell = document.createElement("th");
+        const label = document.createElement("label");
+        const statusCell = document.createElement("td");
+
+        checkbox.type = "checkbox";
+        checkbox.id = slotId;
+        checkbox.name = "horario";
+        checkbox.value = slot.time;
+        checkbox.disabled = !slot.available;
+
+        timeCell.scope = "row";
+        label.htmlFor = slotId;
+        label.textContent = slot.time.replace("-", " - ");
+
+        statusCell.className = slot.available ? "disponible" : "ocupado";
+        statusCell.textContent = slot.available ? "Disponible" : "Ocupado";
+
+        checkboxCell.appendChild(checkbox);
+        timeCell.appendChild(label);
+        row.append(checkboxCell, timeCell, statusCell);
+        slotsBody.appendChild(row);
+    }
+
     // Cuando se da a submit (en HTML -> Reservar) se ejecuta la logica de abajo
     form.addEventListener("submit", function (event) {
 
