@@ -177,6 +177,50 @@ a:hover {
     border-color: var(--naranja);
 }
 
+.landing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 40px;
+    text-align: center;
+}
+
+.landing-hero p {
+    max-width: 520px;
+}
+
+.boton-principal {
+    display: inline-block;
+    padding: 12px 28px;
+    background-color: var(--azul);
+    color: rgb(255, 255, 255);
+    border: 2px solid var(--azul-oscuro);
+    border-radius: 10px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.boton-principal:hover {
+    background-color: var(--azul-oscuro);
+    color: rgb(255, 255, 255);
+}
+
+.landing-beneficios ul {
+    list-style-type: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 30px;
+}
+
+.landing-beneficios li {
+    width: 200px;
+    padding: 15px;
+    border: 5px solid var(--azul);
+    border-radius: 10px;
+}
+
 .flatpickr-calendar {
     font-family: inherit;
 }
