@@ -59,7 +59,15 @@ main.login, main.datos {
     --fondo: rgb(222, 238, 249);
 }
 
+html {
+    background: rgb(18, 65, 47) url("images/fondo_cancha.png") center / cover no-repeat fixed;
+}
+
 body {
+    max-width: 1100px;
+    margin: 40px auto;
+    padding: 20px 30px;
+    border-radius: 15px;
     background-color: var(--fondo);
     color: var(--azul-oscuro);
     font-family: "Nunito", "Segoe UI", sans-serif;
@@ -236,6 +244,11 @@ a:hover {
 }
 
 @media (max-width: 800px) {
+    body {
+        margin: 12px;
+        padding: 16px;
+    }
+
     .container-tipo-inicio {
         height: auto;
         padding: 40px 0;
