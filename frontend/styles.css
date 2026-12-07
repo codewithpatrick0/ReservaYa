@@ -9,7 +9,7 @@ main.login, main.datos {
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 50vh;
+    min-height: 50vh;
     
 }
 
@@ -17,9 +17,9 @@ main.login, main.datos {
 .container-tipo-inicio ul {
     list-style-type: none;
     display: flex;
-    gap: 150px;
-    display: flex;
+    gap: 30px 150px;
     flex-wrap: wrap;
+    justify-content: center;
 }
 
 .icono-inicio {
