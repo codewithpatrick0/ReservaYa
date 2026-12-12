@@ -1,5 +1,5 @@
 let savedDate;
-// Fecha elegida en formato "AAAA-MM-DD" (sirve para comparar fechas sin problemas)
+// Fecha elegida en formato "AAAA-MM-DD" (el mismo formato que espera el backend)
 let savedDateKey;
 let savedSlots = [];
 //Const en js es una variable constante
@@ -11,9 +11,12 @@ const courtNames = {
     padel: "Cancha de pádel"
 };
 
-// Horario de atención: primer turno a las 8:00, último turno empieza a las 21:00
-const OPENING_HOUR = 8;
-const CLOSING_HOUR = 22;
+// Texto que se muestra en la tabla según el estado que manda el backend
+const statusLabels = {
+    disponible: "Disponible",
+    ocupado: "Ocupado",
+    pasado: "No disponible"
+};
 
 // window.location.search devuelve el contenido str de la url que hay después de '?'
 // URLSearchParams lo vuelve un objeto iterable con métodos especiales
@@ -24,42 +27,20 @@ const params = new URLSearchParams(window.location.search);
 const court = params.get("court");
 
 // Obtiene valor del objeto courtNames según la clave extraida de .get
-const courtName = courtNames[court] || "Cancha de fútbol general";
+const courtName = courtNames[court] || "Cancha no válida";
 
-// Clave de la cancha para guardar reservas ("general" si no vino en la url)
-const courtKey = courtNames[court] ? court : "general";
-
-// Lee las reservas guardadas en el navegador (localStorage guarda solo texto, por eso JSON.parse)
-// Mientras no haya backend, las reservas viven aquí
-function getReservations() {
-    const raw = localStorage.getItem("reservas");
-    return raw ? JSON.parse(raw) : [];
-}
-
-// Devuelve los horarios ya reservados de una cancha en una fecha
-function getTakenSlots(key, dateKey) {
-    const taken = [];
-    const reservations = getReservations();
-
-    for (const reservation of reservations) {
-        if (reservation.courtKey === key && reservation.dateKey === dateKey) {
-            taken.push(...reservation.slots);
+// El backend responde los errores como {"detail": "mensaje"}.
+// Si detail no es texto (por ejemplo, un error de formato), usamos un mensaje general.
+async function getErrorMessage(response) {
+    try {
+        const data = await response.json();
+        if (typeof data.detail === "string") {
+            return data.detail;
         }
+    } catch (error) {
+        // La respuesta no era JSON: usamos el mensaje general de abajo
     }
-    return taken;
-}
-
-// Convierte un número de hora en texto con dos dígitos: 8 -> "08:00"
-function formatHour(hour) {
-    return String(hour).padStart(2, "0") + ":00";
-}
-
-// Fecha de hoy en formato "AAAA-MM-DD" (hora local, no UTC)
-function todayKey() {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return now.getFullYear() + "-" + month + "-" + day;
+    return "Algo salió mal. Inténtalo de nuevo.";
 }
 
 // Busca sección de html 'slots' y caption dentro de él, lo extrae para trabajrlo en js
@@ -86,21 +67,36 @@ if (form) {
         slotsBody.appendChild(row);
     }
 
-    // Arma la tabla de horarios para la fecha elegida
-    // Un horario está ocupado si ya fue reservado, o si es hoy y la hora ya pasó
-    function renderSlots(dateKey) {
+    // Pide al backend los horarios de la cancha en la fecha elegida y arma la tabla.
+    // async/await: esperamos la respuesta del servidor sin congelar la página.
+    async function renderSlots(dateKey) {
+        showTableMessage("Cargando horarios...");
+        updateReserveButton();
+
+        let data;
+        try {
+            const response = await fetch("/api/horarios?court=" + court + "&date=" + dateKey);
+            if (!response.ok) {
+                showTableMessage(await getErrorMessage(response));
+                return;
+            }
+            data = await response.json();
+        } catch (error) {
+            // fetch falla si el servidor está apagado
+            showTableMessage("No se pudo conectar con el servidor.");
+            return;
+        }
+
+        // Si mientras cargaba se eligió otra fecha, ignoramos esta respuesta vieja
+        if (dateKey !== savedDateKey) {
+            return;
+        }
+
         slotsBody.innerHTML = "";
 
-        const takenSlots = getTakenSlots(courtKey, dateKey);
-        const isToday = dateKey === todayKey();
-        const currentHour = new Date().getHours();
-
-        for (let hour = OPENING_HOUR; hour < CLOSING_HOUR; hour++) {
-            const time = formatHour(hour) + "-" + formatHour(hour + 1);
-            const isTaken = takenSlots.includes(time);
-            const isPast = isToday && hour <= currentHour;
-            const available = !isTaken && !isPast;
-            const slotId = "h" + hour;
+        for (const slot of data.slots) {
+            const available = slot.status === "disponible";
+            const slotId = "h" + slot.time.slice(0, 2);
 
             const row = document.createElement("tr");
             const checkboxCell = document.createElement("td");
@@ -112,21 +108,15 @@ if (form) {
             checkbox.type = "checkbox";
             checkbox.id = slotId;
             checkbox.name = "horario";
-            checkbox.value = time;
+            checkbox.value = slot.time;
             checkbox.disabled = !available;
 
             timeCell.scope = "row";
             label.htmlFor = slotId;
-            label.textContent = time.replace("-", " - ");
+            label.textContent = slot.time.replace("-", " - ");
 
             statusCell.className = available ? "disponible" : "ocupado";
-            if (isTaken) {
-                statusCell.textContent = "Ocupado";
-            } else if (isPast) {
-                statusCell.textContent = "No disponible";
-            } else {
-                statusCell.textContent = "Disponible";
-            }
+            statusCell.textContent = statusLabels[slot.status];
 
             checkboxCell.appendChild(checkbox);
             timeCell.appendChild(label);
@@ -143,7 +133,11 @@ if (form) {
         reserveButton.disabled = !savedDateKey || checked.length === 0;
     }
 
-    showTableMessage("Elige una fecha en el calendario para ver los horarios.");
+    if (courtNames[court]) {
+        showTableMessage("Elige una fecha en el calendario para ver los horarios.");
+    } else {
+        showTableMessage("Elige una cancha desde la lista de canchas.");
+    }
     updateReserveButton();
     form.addEventListener("change", updateReserveButton);
 
@@ -166,14 +160,14 @@ if (form) {
         } else {
             sessionStorage.setItem('slots', JSON.stringify(savedSlots))
             sessionStorage.setItem('court', courtName)
-            sessionStorage.setItem('courtKey', courtKey)
+            sessionStorage.setItem('courtKey', court)
         }
     });
 
     // Seleccionar dia (Clickeable)
     const dateInput = document.querySelector("#fecha");
 
-    if (dateInput) {
+    if (dateInput && courtNames[court]) {
         const scheduleHeading = document.querySelector(".horarios h3");
 
         flatpickr(dateInput, {
@@ -225,6 +219,7 @@ const dataForm = document.querySelector('.container-datos form');
 
 if (dataForm) {
     const message = document.querySelector('#mensaje-form');
+    const confirmButton = dataForm.querySelector("input[type='submit']");
 
     // "Regresar" vuelve al calendario de la misma cancha (sin ?court= perdía la cancha)
     const savedCourtKey = sessionStorage.getItem('courtKey');
@@ -237,7 +232,7 @@ if (dataForm) {
         message.className = 'mensaje-error';
     }
 
-    dataForm.addEventListener('submit', function (event) {
+    dataForm.addEventListener('submit', async function (event) {
         // No dejamos que el formulario recargue la página: lo manejamos con JS
         event.preventDefault();
 
@@ -255,6 +250,8 @@ if (dataForm) {
             return;
         }
 
+        // Revisamos antes de enviar para avisar rápido.
+        // El backend vuelve a revisar todo: nunca hay que confiar solo en el navegador.
         if (name.length < 3) {
             showError('Escribe tu nombre completo.');
             return;
@@ -267,26 +264,37 @@ if (dataForm) {
             return;
         }
 
-        // Revisamos de nuevo por si alguien reservó el mismo horario mientras tanto
-        const takenSlots = getTakenSlots(reservationCourtKey, dateKey);
-        const alreadyTaken = slots.filter(slot => takenSlots.includes(slot));
+        // Desactivamos el botón para que no se envíe dos veces con doble clic
+        confirmButton.disabled = true;
+        message.textContent = 'Enviando reserva...';
+        message.className = '';
 
-        if (alreadyTaken.length > 0) {
-            showError('Estos horarios ya fueron reservados: ' + alreadyTaken.join(', ') + '. Elige otros.');
+        let response;
+        try {
+            // POST = enviar datos nuevos. El cuerpo va en JSON.
+            response = await fetch('/api/reservas', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    court: reservationCourtKey,
+                    date: dateKey,
+                    slots: slots,
+                    name: name,
+                    phone: phone
+                })
+            });
+        } catch (error) {
+            confirmButton.disabled = false;
+            showError('No se pudo conectar con el servidor. Inténtalo de nuevo.');
             return;
         }
 
-        const reservations = getReservations();
-        reservations.push({
-            courtKey: reservationCourtKey,
-            court: sessionStorage.getItem('court'),
-            dateKey: dateKey,
-            date: sessionStorage.getItem('date'),
-            slots: slots,
-            name: name,
-            phone: phone
-        });
-        localStorage.setItem('reservas', JSON.stringify(reservations));
+        // 409 = alguien reservó ese horario antes; 400 = datos inválidos
+        if (!response.ok) {
+            confirmButton.disabled = false;
+            showError(await getErrorMessage(response));
+            return;
+        }
 
         // La reserva ya se guardó: borramos los horarios para no reservarlos dos veces
         sessionStorage.removeItem('slots');
