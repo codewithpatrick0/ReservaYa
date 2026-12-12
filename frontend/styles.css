@@ -278,3 +278,34 @@ a:hover {
     color: var(--verde);
     font-weight: 700;
 }
+
+/* Panel de administrador */
+.tabla-reservas {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: rgb(255, 255, 255);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.tabla-reservas th,
+.tabla-reservas td {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--fondo);
+}
+
+.tabla-reservas thead th {
+    background-color: var(--azul);
+    color: rgb(255, 255, 255);
+}
+
+.container-reservas {
+    overflow-x: auto;
+    margin-top: 15px;
+}
+
+.boton-cancelar {
+    background-color: var(--rojo);
+    border-color: var(--rojo);
+}

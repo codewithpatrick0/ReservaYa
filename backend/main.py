@@ -5,12 +5,14 @@ sirve las páginas de la carpeta frontend, así todo funciona desde
 http://localhost:8000
 """
 
+import os
 import re
+import secrets
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -37,6 +39,15 @@ VALID_SLOTS = [
 
 # Celular peruano: 9 dígitos y empieza con 9
 PHONE_PATTERN = re.compile(r"^9\d{8}$")
+
+# Datos de acceso del administrador. Se leen de variables de entorno;
+# si no existen, se usan estos valores de demostración (cámbialos en producción).
+ADMIN_EMAIL = os.environ.get("RESERVAYA_ADMIN_EMAIL", "admin@reservaya.com")
+ADMIN_PASSWORD = os.environ.get("RESERVAYA_ADMIN_PASSWORD", "rotonda2026")
+
+# Sesiones de administrador activas. Viven en memoria:
+# al reiniciar el servidor hay que volver a iniciar sesión.
+admin_tokens = set()
 
 
 # ---------- Base de datos ----------
@@ -107,6 +118,31 @@ class NewReservation(BaseModel):
     slots: list[str]
     name: str
     phone: str
+
+
+class LoginData(BaseModel):
+    email: str
+    password: str
+
+
+# ---------- Seguridad del administrador ----------
+
+def same_text(a, b):
+    """Compara textos en tiempo constante (evita adivinar la contraseña midiendo tiempos)."""
+    return secrets.compare_digest(a.encode(), b.encode())
+
+
+def require_admin(authorization: str | None = Header(default=None)):
+    """Dependencia: solo deja pasar si llega un token válido.
+
+    El navegador lo envía en la cabecera:  Authorization: Bearer <token>
+    """
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Inicia sesión como administrador.")
+    token = authorization.removeprefix("Bearer ")
+    if token not in admin_tokens:
+        raise HTTPException(status_code=401, detail="Tu sesión expiró. Inicia sesión de nuevo.")
+    return token
 
 
 # ---------- Aplicación ----------
@@ -201,6 +237,83 @@ def create_reservation(reservation: NewReservation):
         "slots": slots,
         "name": name,
     }
+
+
+# ---------- Administrador ----------
+
+@app.post("/api/login")
+def login(data: LoginData):
+    email_ok = same_text(data.email.strip().lower(), ADMIN_EMAIL.lower())
+    password_ok = same_text(data.password, ADMIN_PASSWORD)
+    if not (email_ok and password_ok):
+        raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos.")
+
+    # Token aleatorio imposible de adivinar: es la "llave" de la sesión
+    token = secrets.token_urlsafe(32)
+    admin_tokens.add(token)
+    return {"token": token}
+
+
+@app.post("/api/logout", status_code=204)
+def logout(token: str = Depends(require_admin)):
+    admin_tokens.discard(token)
+
+
+@app.get("/api/admin/reservas")
+def list_reservations(
+    day: date | None = Query(default=None, alias="date"),
+    token: str = Depends(require_admin),
+):
+    """Reservas de un día (hoy si no se indica). Solo para el administrador.
+
+    Ejemplo: GET /api/admin/reservas?date=2026-12-20
+    """
+    day = (day or date.today()).isoformat()
+
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT r.id, r.court_key, r.name, r.phone, s.slot
+            FROM reservations r
+            JOIN reserved_slots s ON s.reservation_id = r.id
+            WHERE r.date = ?
+            ORDER BY s.slot
+            """,
+            (day,),
+        ).fetchall()
+
+    # Juntamos los horarios de cada reserva: {id: {..., "slots": [...]}}
+    reservations = {}
+    for row in rows:
+        if row["id"] not in reservations:
+            reservations[row["id"]] = {
+                "id": row["id"],
+                "court": row["court_key"],
+                "courtName": COURTS.get(row["court_key"], row["court_key"]),
+                "name": row["name"],
+                "phone": row["phone"],
+                "slots": [],
+            }
+        reservations[row["id"]]["slots"].append(row["slot"])
+
+    # Como las filas venían ordenadas por horario, las reservas quedan
+    # ordenadas por su primer turno
+    return {"date": day, "reservations": list(reservations.values())}
+
+
+@app.delete("/api/admin/reservas/{reservation_id}", status_code=204)
+def cancel_reservation(reservation_id: int, token: str = Depends(require_admin)):
+    """Cancela una reserva: sus horarios vuelven a quedar libres."""
+    connection = get_connection()
+    try:
+        with connection:
+            connection.execute("DELETE FROM reserved_slots WHERE reservation_id = ?", (reservation_id,))
+            cursor = connection.execute("DELETE FROM reservations WHERE id = ?", (reservation_id,))
+    finally:
+        connection.close()
+
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="La reserva no existe.")
 
 
 # Abrir http://localhost:8000 lleva a la página de inicio
