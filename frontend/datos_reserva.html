@@ -26,10 +26,11 @@
                 <input id="nombre" name="nombre" type="text" placeholder="Juan Pérez Quispe" required>
 
                 <label for="telefono">Número de teléfono: </label>
-                <input id="telefono" name="telefono" type="tel" placeholder="987654321" required>
+                <input id="telefono" name="telefono" type="tel" placeholder="987654321" inputmode="numeric" maxlength="9" required>
 
                 <input type="submit" value="Confirmar reserva">
             </form>
+            <p id="mensaje-form" role="alert"></p>
 
             <footer>
                 <a href="reservas_fecha.html">Regresar</a>
