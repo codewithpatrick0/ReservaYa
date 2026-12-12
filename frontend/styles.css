@@ -268,3 +268,13 @@ a:hover {
         height: 150px;
     }
 }
+
+/* Mensajes del formulario de datos */
+.mensaje-error {
+    color: var(--rojo);
+}
+
+.mensaje-exito {
+    color: var(--verde);
+    font-weight: 700;
+}
