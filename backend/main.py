@@ -12,7 +12,7 @@ import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -145,6 +145,43 @@ def require_admin(authorization: str | None = Header(default=None)):
     return token
 
 
+# ---------- Tiempo real (WebSocket) ----------
+
+class ConnectionManager:
+    """Guarda los navegadores conectados y les avisa cuando cambian los horarios.
+
+    Un WebSocket es una conexión que queda abierta: el servidor puede enviar
+    mensajes al navegador sin que este los pida (con fetch solo pregunta el navegador).
+    """
+
+    def __init__(self):
+        self.connections = set()
+
+    async def connect(self, websocket):
+        await websocket.accept()
+        self.connections.add(websocket)
+
+    def disconnect(self, websocket):
+        self.connections.discard(websocket)
+
+    async def broadcast(self, message):
+        # list() hace una copia: así podemos quitar conexiones mientras recorremos
+        for websocket in list(self.connections):
+            try:
+                await websocket.send_json(message)
+            except Exception:
+                # Ese navegador se desconectó sin avisar
+                self.disconnect(websocket)
+
+
+manager = ConnectionManager()
+
+
+async def notify_slots_changed(court_key, day):
+    """Avisa a todos que los horarios de esa cancha y fecha cambiaron."""
+    await manager.broadcast({"type": "horarios", "court": court_key, "date": day})
+
+
 # ---------- Aplicación ----------
 
 app = FastAPI(title="ReservaYa API")
@@ -181,7 +218,7 @@ def list_slots(court: str, date: date):
 
 
 @app.post("/api/reservas", status_code=201)
-def create_reservation(reservation: NewReservation):
+async def create_reservation(reservation: NewReservation):
     check_court(reservation.court)
 
     name = reservation.name.strip()
@@ -228,6 +265,9 @@ def create_reservation(reservation: NewReservation):
         )
     finally:
         connection.close()
+
+    # Los demás navegadores ven el horario como "Ocupado" al instante
+    await notify_slots_changed(reservation.court, day)
 
     return {
         "id": reservation_id,
@@ -302,18 +342,36 @@ def list_reservations(
 
 
 @app.delete("/api/admin/reservas/{reservation_id}", status_code=204)
-def cancel_reservation(reservation_id: int, token: str = Depends(require_admin)):
+async def cancel_reservation(reservation_id: int, token: str = Depends(require_admin)):
     """Cancela una reserva: sus horarios vuelven a quedar libres."""
     connection = get_connection()
     try:
+        # Primero averiguamos cancha y fecha, para avisar a quien esté mirando esos horarios
+        reservation = connection.execute(
+            "SELECT court_key, date FROM reservations WHERE id = ?", (reservation_id,)
+        ).fetchone()
+        if reservation is None:
+            raise HTTPException(status_code=404, detail="La reserva no existe.")
+
         with connection:
             connection.execute("DELETE FROM reserved_slots WHERE reservation_id = ?", (reservation_id,))
-            cursor = connection.execute("DELETE FROM reservations WHERE id = ?", (reservation_id,))
+            connection.execute("DELETE FROM reservations WHERE id = ?", (reservation_id,))
     finally:
         connection.close()
 
-    if cursor.rowcount == 0:
-        raise HTTPException(status_code=404, detail="La reserva no existe.")
+    await notify_slots_changed(reservation["court_key"], reservation["date"])
+
+
+@app.websocket("/ws/horarios")
+async def slots_updates(websocket: WebSocket):
+    """Los navegadores se conectan aquí para recibir avisos de cambios."""
+    await manager.connect(websocket)
+    try:
+        # No esperamos mensajes del navegador; esto solo mantiene la conexión abierta
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
 
 
 # Abrir http://localhost:8000 lleva a la página de inicio

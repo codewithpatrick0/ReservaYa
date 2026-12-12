@@ -43,6 +43,25 @@ async function getErrorMessage(response) {
     return "Algo salió mal. Inténtalo de nuevo.";
 }
 
+// Tiempo real: abre un WebSocket con el servidor y llama a onUpdate cada vez
+// que alguien reserva o se cancela una reserva.
+// Si la conexión se corta (por ejemplo, se reinicia el servidor), reintenta a los 3 segundos.
+function listenForUpdates(onUpdate) {
+    // ws:// es como http:// pero para WebSockets (wss:// si la página usa https)
+    const protocol = window.location.protocol === "https:" ? "wss://" : "ws://";
+    const socket = new WebSocket(protocol + window.location.host + "/ws/horarios");
+
+    socket.addEventListener("message", function (event) {
+        onUpdate(JSON.parse(event.data));
+    });
+
+    socket.addEventListener("close", function () {
+        setTimeout(function () {
+            listenForUpdates(onUpdate);
+        }, 3000);
+    });
+}
+
 // Busca sección de html 'slots' y caption dentro de él, lo extrae para trabajrlo en js
 const caption = document.querySelector(".horarios caption");
 
@@ -55,6 +74,7 @@ const form = document.querySelector(".horarios form");
 if (form) {
     const slotsBody = form.querySelector("tbody");
     const reserveButton = form.querySelector("button[type='submit']");
+    const slotsNotice = document.querySelector("#aviso-horarios");
 
     // Muestra una sola fila con un mensaje (por ejemplo, antes de elegir fecha)
     function showTableMessage(text) {
@@ -69,9 +89,20 @@ if (form) {
 
     // Pide al backend los horarios de la cancha en la fecha elegida y arma la tabla.
     // async/await: esperamos la respuesta del servidor sin congelar la página.
-    async function renderSlots(dateKey) {
-        showTableMessage("Cargando horarios...");
-        updateReserveButton();
+    // isLiveUpdate = true cuando la llamada viene de un aviso en tiempo real:
+    // no mostramos "Cargando..." y mantenemos lo que el usuario ya había marcado.
+    async function renderSlots(dateKey, isLiveUpdate = false) {
+        // Horarios que el usuario tenía marcados antes de actualizar
+        const previouslyChecked = Array.from(
+            form.querySelectorAll("input[name='horario']:checked"),
+            c => c.value
+        );
+
+        if (!isLiveUpdate) {
+            slotsNotice.textContent = "";
+            showTableMessage("Cargando horarios...");
+            updateReserveButton();
+        }
 
         let data;
         try {
@@ -93,6 +124,7 @@ if (form) {
         }
 
         slotsBody.innerHTML = "";
+        const lostSlots = [];
 
         for (const slot of data.slots) {
             const available = slot.status === "disponible";
@@ -111,6 +143,15 @@ if (form) {
             checkbox.value = slot.time;
             checkbox.disabled = !available;
 
+            if (previouslyChecked.includes(slot.time)) {
+                if (available) {
+                    checkbox.checked = true;
+                } else {
+                    // Lo tenía marcado, pero otra persona lo acaba de reservar
+                    lostSlots.push(slot.time);
+                }
+            }
+
             timeCell.scope = "row";
             label.htmlFor = slotId;
             label.textContent = slot.time.replace("-", " - ");
@@ -124,7 +165,20 @@ if (form) {
             slotsBody.appendChild(row);
         }
 
+        if (lostSlots.length > 0) {
+            slotsNotice.textContent = "Otra persona acaba de reservar: " + lostSlots.join(", ") + ". Elige otro horario.";
+        }
+
         updateReserveButton();
+    }
+
+    // Cuando alguien reserva o cancela en esta cancha y fecha, la tabla se actualiza sola
+    if (courtNames[court]) {
+        listenForUpdates(function (update) {
+            if (update.court === court && update.date === savedDateKey) {
+                renderSlots(savedDateKey, true);
+            }
+        });
     }
 
     // El botón solo se activa si hay fecha elegida Y al menos un horario marcado
