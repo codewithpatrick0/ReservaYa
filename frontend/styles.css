@@ -309,3 +309,9 @@ a:hover {
     background-color: var(--rojo);
     border-color: var(--rojo);
 }
+
+/* Los mensajes vacíos no ocupan espacio */
+[role="alert"]:empty,
+[role="status"]:empty {
+    display: none;
+}
