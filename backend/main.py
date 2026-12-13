@@ -19,7 +19,8 @@ from pydantic import BaseModel
 
 # Rutas de los archivos
 BASE_DIR = Path(__file__).parent
-DB_PATH = BASE_DIR / "reservas.db"
+# La base de datos se puede cambiar con la variable RESERVAYA_DB (los tests usan una aparte)
+DB_PATH = Path(os.environ.get("RESERVAYA_DB", BASE_DIR / "reservas.db"))
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
 
 # Las mismas canchas que usa el frontend (clave en la url -> nombre)
