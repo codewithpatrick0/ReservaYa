@@ -129,9 +129,12 @@ if (adminPanel) {
         reservationsContainer.appendChild(table);
     }
 
-    async function loadReservations() {
-        adminMessage.textContent = "";
-        reservationsContainer.textContent = "Cargando reservas...";
+    // isLiveUpdate = true cuando la llamada viene de un aviso en tiempo real
+    async function loadReservations(isLiveUpdate = false) {
+        if (!isLiveUpdate) {
+            adminMessage.textContent = "";
+            reservationsContainer.textContent = "Cargando reservas...";
+        }
 
         try {
             const response = await adminFetch("/api/admin/reservas?date=" + adminDate.value);
@@ -192,5 +195,12 @@ if (adminPanel) {
     if (adminToken) {
         adminDate.value = todayKey();
         loadReservations();
+
+        // Si entra o se cancela una reserva del día que estamos viendo, la tabla se actualiza sola
+        listenForUpdates(function (update) {
+            if (update.date === adminDate.value) {
+                loadReservations(true);
+            }
+        });
     }
 }
