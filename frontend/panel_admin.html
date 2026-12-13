@@ -14,16 +14,21 @@
         </h1>
         <h2>Panel de administrador</h2>
         <p>Bienvenido</p>
-        <a href="login.html">Cerrar sesión</a>
+        <a href="login.html" id="cerrar-sesion">Cerrar sesión</a>
     </header>
     
-    <main>
+    <main class="panel-admin">
         <section>
-            <h3>Reservas de hoy </h3>
-            <button type="button">Ver reservas de hoy</button>
+            <h3>Reservas del día</h3>
+            <form>
+                <label for="fecha-admin">Fecha: </label>
+                <input id="fecha-admin" name="fecha" type="date" required>
+                <button type="submit">Ver reservas</button>
+            </form>
+            <p id="mensaje-admin" role="status"></p>
 
             <div class="container-reservas">
-                <!--Container de reservas (dia actual)-->
+                <!--Aquí admin.js pone la tabla de reservas-->
             </div>
         </section>
     </main>
@@ -31,5 +36,8 @@
     <footer>
         <p>&copy; 2026 Patrick Cabrera Esquén</p>
     </footer>
+
+    <script src="app.js"></script>
+    <script src="admin.js"></script>
 </body>
 </html>
